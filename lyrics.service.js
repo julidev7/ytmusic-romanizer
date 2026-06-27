@@ -12,7 +12,7 @@ const LyricsService = {
   // quickly, or the poll tick firing while a fetch is still pending).
   pending: new Map(),
 
-  // Stable identity for a song, shared with content-old.js's change
+  // Stable identity for a song, shared with content.js's change
   // detection so both use the exact same notion of "same song".
   cacheKey(song) {
     if (!song || !song.title) return null;

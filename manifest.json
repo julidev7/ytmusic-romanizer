@@ -12,7 +12,7 @@
   "content_scripts": [
     {
       "matches": ["https://music.youtube.com/*"],
-      "js": ["content-old.js", "song.service.js", "lyrics.service.js"]
+      "js": ["content.js", "song.service.js", "lyrics.service.js"]
     }
   ],
   "icons": {
