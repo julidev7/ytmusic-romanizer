@@ -1,7 +1,6 @@
 const Popup = {
   element: null,
   minimized: false,
-  styleInjected: false,
   watcherId: null,
   currentKey: null,
   pollMs: 1200,
@@ -13,7 +12,6 @@ const Popup = {
       return;
     }
 
-    this.injectStyle();
     this.create();
     this.startWatching();
   },
@@ -52,74 +50,6 @@ const Popup = {
     if (!this.element) return;
 
     this.element.querySelector("#lyrics-title").textContent = title;
-  },
-
-  injectStyle() {
-    if (this.styleInjected) return;
-
-    const style = document.createElement("style");
-
-    style.textContent = `
-      #ytm-lyrics-popup{
-        position:fixed;
-        top:80px;
-        right:20px;
-        width:320px;
-        height:420px;
-        background:#1f1f1f;
-        color:white;
-        border-radius:12px;
-        overflow:hidden;
-        box-shadow:0 10px 30px rgba(0,0,0,.35);
-        z-index:999999;
-        font-family:Arial,sans-serif;
-        transition:height .2s;
-      }
-
-      #ytm-lyrics-popup .header{
-        font-size:12px;
-        height:42px;
-        background:#303030;
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        padding:0 12px;
-        cursor:move;
-        user-select:none;
-      }
-
-      #ytm-lyrics-popup .actions{
-        display:flex;
-        gap:6px;
-      }
-
-      #ytm-lyrics-popup button{
-        width:26px;
-        height:26px;
-        border:none;
-        border-radius:6px;
-        background:#555;
-        color:white;
-        cursor:pointer;
-      }
-
-      #ytm-lyrics-popup button:hover{
-        background:#666;
-      }
-
-      #ytm-lyrics-popup .body{
-        font-size:16px;
-        height:calc(100% - 80px);
-        white-space:pre-wrap;
-        overflow:auto;
-        padding:16px;
-        line-height:1.5;
-      }
-    `;
-
-    document.head.appendChild(style);
-
-    this.styleInjected = true;
   },
 
   create() {
@@ -204,7 +134,36 @@ Waiting for lyrics...
     } else if (!lyrics.found || !lyrics.originalLyrics) {
       this.updateLyrics("No lyrics found for this song.");
     } else {
-      this.updateLyrics(lyrics.originalLyrics);
+      this.renderLyricsBody(lyrics.originalLyrics);
+    }
+  },
+
+  // Renders each lyric line, with a romanized line underneath whenever the
+  // line contains Hangul. English-only lines (common in mixed KR/EN songs)
+  // are left as-is with no extra line, since romanizing them is a no-op.
+  // Built with createElement/textContent rather than innerHTML, since
+  // lyrics text comes from a third-party API and shouldn't be parsed as HTML.
+  renderLyricsBody(originalLyrics) {
+    if (!this.element) return;
+
+    const body = this.element.querySelector("#lyrics-body");
+    body.textContent = "";
+
+    const lines = RomanizationService.romanizeLyrics(originalLyrics);
+
+    for (const line of lines) {
+      const lineEl = document.createElement("div");
+      lineEl.className = "lyrics-line";
+      // Preserve blank lines (paragraph breaks) instead of collapsing them.
+      lineEl.textContent = line.original || "\u00A0";
+      body.appendChild(lineEl);
+
+      if (line.hasHangeul && line.romanized) {
+        const romanizedEl = document.createElement("div");
+        romanizedEl.className = "hangeul-romanizer-line";
+        romanizedEl.textContent = line.romanized;
+        body.appendChild(romanizedEl);
+      }
     }
   },
 
