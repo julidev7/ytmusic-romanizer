@@ -5,6 +5,15 @@ const Popup = {
   currentKey: null,
   pollMs: 1200,
 
+  // Karaoke-mode state: syncIntervalId drives the highlight tick, syncedLines
+  // holds { time, el, romanizedEl } for the currently rendered synced lyrics
+  // (null when the current song has no synced lyrics), activeIndex is the
+  // currently-highlighted line so we don't re-render on every tick.
+  syncIntervalId: null,
+  syncMs: 250,
+  syncedLines: null,
+  activeIndex: -1,
+
   show() {
     if (this.element) {
       this.element.style.display = "block";
@@ -20,6 +29,7 @@ const Popup = {
     if (!this.element) return;
 
     this.stopWatching();
+    this.stopSync();
     this.element.remove();
     this.element = null;
     this.minimized = false;
@@ -39,7 +49,7 @@ const Popup = {
     this.element.style.height = this.minimized ? "42px" : "420px";
   },
 
-  updateLyrics(text = "hehe ini update") {
+  updateLyrics(text = "") {
     if (!this.element) return;
 
     const body = this.element.querySelector("#lyrics-body");
@@ -117,6 +127,7 @@ Waiting for lyrics...
     }
 
     this.updateTitle(song.title.concat(" - ", song.artist));
+    this.stopSync();
     this.updateLyrics("Loading lyrics...");
 
     LyricsService.search(song).then((lyrics) => {
@@ -129,10 +140,16 @@ Waiting for lyrics...
   },
 
   renderLyrics(lyrics) {
+    // Any previous song's sync timer must die before we render new content,
+    // otherwise it'll keep ticking against stale (or now-null) line elements.
+    this.stopSync();
+
     if (lyrics.instrumental) {
       this.updateLyrics("🎵 This track is instrumental.");
     } else if (!lyrics.found || !lyrics.originalLyrics) {
       this.updateLyrics("No lyrics found for this song.");
+    } else if (lyrics.syncedLyrics?.length) {
+      this.renderSyncedLyricsBody(lyrics.syncedLyrics);
     } else {
       this.renderLyricsBody(lyrics.originalLyrics);
     }
@@ -159,12 +176,114 @@ Waiting for lyrics...
       body.appendChild(lineEl);
 
       if (line.hasHangeul && line.romanized) {
+        lineEl.className = "lyrics-line has-romanization";
+
         const romanizedEl = document.createElement("div");
         romanizedEl.className = "hangeul-romanizer-line";
         romanizedEl.textContent = line.romanized;
         body.appendChild(romanizedEl);
       }
     }
+  },
+
+  // Karaoke mode: same per-line + romanization rendering as renderLyricsBody,
+  // but each line also carries its LRCLIB timestamp so updateActiveLine()
+  // can highlight and auto-scroll to whichever line is currently playing.
+  renderSyncedLyricsBody(syncedLyrics) {
+    if (!this.element) return;
+
+    const body = this.element.querySelector("#lyrics-body");
+    body.textContent = "";
+
+    this.syncedLines = [];
+    this.activeIndex = -1;
+
+    for (const entry of syncedLyrics) {
+      const romanizedInfo = RomanizationService.romanizeLyrics(
+        entry.text || "",
+      )[0];
+
+      const lineEl = document.createElement("div");
+      lineEl.className = "lyrics-line synced-line";
+      lineEl.textContent = entry.text || "\u266A"; // ♪ for instrumental gaps
+      body.appendChild(lineEl);
+
+      let romanizedEl = null;
+      if (romanizedInfo?.hasHangeul && romanizedInfo.romanized) {
+        lineEl.className = lineEl.className =
+          "lyrics-line has-romanization synced-line";
+
+        romanizedEl = document.createElement("div");
+        romanizedEl.className = "hangeul-romanizer-line synced-line";
+        romanizedEl.textContent = romanizedInfo.romanized;
+        body.appendChild(romanizedEl);
+      }
+
+      this.syncedLines.push({ time: entry.time, el: lineEl, romanizedEl });
+    }
+
+    this.startSync();
+  },
+
+  // Finds the line whose timestamp is the latest one at-or-before the
+  // current playback position (i.e. the line that should be playing now).
+  findActiveIndex(currentTime) {
+    let index = -1;
+
+    for (let i = 0; i < this.syncedLines.length; i++) {
+      if (this.syncedLines[i].time <= currentTime) {
+        index = i;
+      } else {
+        break; // syncedLyrics is sorted by time, so we can stop early
+      }
+    }
+
+    return index;
+  },
+
+  updateActiveLine() {
+    if (!this.syncedLines || this.syncedLines.length === 0) return;
+
+    const currentTime = SongService.getCurrentTime();
+    if (currentTime == null) return;
+
+    const index = this.findActiveIndex(currentTime);
+
+    if (index === this.activeIndex) return; // nothing changed, skip DOM work
+
+    const prev = this.syncedLines[this.activeIndex];
+    if (prev) {
+      prev.el.classList.remove("active");
+      prev.romanizedEl?.classList.remove("active");
+    }
+
+    const next = this.syncedLines[index];
+    if (next) {
+      next.el.classList.add("active");
+      next.romanizedEl?.classList.add("active");
+      next.el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    this.activeIndex = index;
+  },
+
+  startSync() {
+    if (this.syncIntervalId) return; // already running
+
+    this.syncIntervalId = setInterval(
+      () => this.updateActiveLine(),
+      this.syncMs,
+    );
+  },
+
+  stopSync() {
+    if (this.syncIntervalId) {
+      clearInterval(this.syncIntervalId);
+      this.syncIntervalId = null;
+    }
+
+    this.syncedLines = null;
+    this.activeIndex = -1;
   },
 
   startWatching() {
