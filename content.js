@@ -1,3 +1,36 @@
+// The static styles.css can't reliably reference the bundled font files:
+// relative url() paths in a declaratively-injected content script stylesheet
+// resolve against the *page's* origin (music.youtube.com), not the
+// extension's, so the browser ends up requesting a URL that doesn't exist
+// on YT Music's server. chrome.runtime.getURL() always returns the correct
+// chrome-extension://<id>/... path regardless of page origin, so we build
+// the @font-face rules here and inject them once as a <style> tag.
+(function injectFontFace() {
+  const weights = [
+    { file: "PlusJakartaSans-Regular.woff2", weight: 400, style: "normal" },
+    { file: "PlusJakartaSans-SemiBold.woff2", weight: 600, style: "normal" },
+    { file: "PlusJakartaSans-Italic.woff2", weight: 400, style: "italic" },
+  ];
+
+  const css = weights
+    .map(
+      ({ file, weight, style }) => `
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      font-style: ${style};
+      font-weight: ${weight};
+      font-display: swap;
+      src: url("${chrome.runtime.getURL(`fonts/${file}`)}") format("woff2");
+    }`,
+    )
+    .join("\n");
+
+  const styleTag = document.createElement("style");
+  styleTag.id = "ytm-lyrics-popup-fontface";
+  styleTag.textContent = css;
+  document.head.appendChild(styleTag);
+})();
+
 const Popup = {
   element: null,
   minimized: false,
@@ -14,10 +47,23 @@ const Popup = {
   syncedLines: null,
   activeIndex: -1,
 
+  // When the user manually scrolls the lyrics body, auto-scroll is paused
+  // for scrollPauseMs milliseconds so karaoke mode doesn't yank their view
+  // back mid-read. scrollResumeTimeout holds the pending resume timer.
+  userScrolling: false,
+  scrollResumeTimeout: null,
+  scrollPauseMs: 3000,
+
+  // Timestamp until which scroll events on #lyrics-body should be ignored
+  // by pauseAutoScroll(). Without this, our own programmatic scrollToLine()
+  // calls fire "scroll" events on the body, which the listener below can't
+  // tell apart from a real user scroll — so auto-scroll would pause itself
+  // on every single tick and effectively never work.
+  autoScrollUntil: 0,
+
   show() {
     if (this.element) {
-      this.element.style.display = "block";
-      this.startWatching();
+      this.hide();
       return;
     }
 
@@ -261,10 +307,71 @@ Waiting for lyrics...
     if (next) {
       next.el.classList.add("active");
       next.romanizedEl?.classList.add("active");
-      next.el.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      // Skip auto-scroll while the user is manually browsing the lyrics.
+      // resumeAutoScroll() will call scrollToLine once the pause expires.
+      if (!this.userScrolling) {
+        this.scrollToLine(next.el);
+      }
     }
 
     this.activeIndex = index;
+  },
+
+  // Scrolls the lyrics body only (never the YT Music page behind it) so the
+  // given line sits vertically centered in the box. We deliberately avoid
+  // el.scrollIntoView() here: it walks every scrollable ancestor to satisfy
+  // its alignment, including the page itself, which is what caused the
+  // popup's auto-scroll to yank the whole page around. Using body.scrollTo()
+  // with a manually-computed offset keeps the scroll fully contained.
+  // Wrapped in requestAnimationFrame so layout (e.g. the active line's
+  // margin/opacity transition) has settled before we measure offsetTop.
+  scrollToLine(el, behavior = "smooth") {
+    if (!this.element || !el) return;
+
+    const body = this.element.querySelector("#lyrics-body");
+    if (!body) return;
+
+    requestAnimationFrame(() => {
+      const targetTop =
+        el.offsetTop - body.clientHeight / 2 + el.offsetHeight / 2;
+
+      // Smooth scrolls fire several "scroll" events over ~400-500ms; mute
+      // the pauseAutoScroll listener for that window so it doesn't mistake
+      // our own scroll for a manual one.
+      this.autoScrollUntil = Date.now() + 500;
+
+      body.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior,
+      });
+    });
+  },
+
+  // Called by the body's scroll listener. Starts (or resets) a 3-second
+  // timer; auto-scroll stays off until the timer fires with no new scroll.
+  pauseAutoScroll() {
+    if (Date.now() < this.autoScrollUntil) return; // our own scroll, ignore
+
+    this.userScrolling = true;
+
+    clearTimeout(this.scrollResumeTimeout);
+
+    this.scrollResumeTimeout = setTimeout(
+      () => this.resumeAutoScroll(),
+      this.scrollPauseMs,
+    );
+  },
+
+  // Snaps back to the active line immediately when the pause expires.
+  resumeAutoScroll() {
+    this.userScrolling = false;
+    this.scrollResumeTimeout = null;
+
+    const active = this.syncedLines?.[this.activeIndex];
+    if (active) {
+      this.scrollToLine(active.el);
+    }
   },
 
   startSync() {
@@ -282,6 +389,10 @@ Waiting for lyrics...
       this.syncIntervalId = null;
     }
 
+    clearTimeout(this.scrollResumeTimeout);
+    this.scrollResumeTimeout = null;
+    this.userScrolling = false;
+    this.autoScrollUntil = 0;
     this.syncedLines = null;
     this.activeIndex = -1;
   },
@@ -307,6 +418,13 @@ Waiting for lyrics...
     this.element
       .querySelector("#lyrics-minimize")
       .addEventListener("click", () => this.minimize());
+
+    // Pause karaoke auto-scroll while the user manually scrolls the body.
+    this.element
+      .querySelector("#lyrics-body")
+      .addEventListener("scroll", () => this.pauseAutoScroll(), {
+        passive: true,
+      });
 
     this.enableDrag();
   },

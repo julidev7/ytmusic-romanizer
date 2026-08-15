@@ -5,8 +5,10 @@
   "description": "Click the extension icon to see the lyrics of the song currently playing on YouTube Music.",
   "permissions": ["scripting", "activeTab", "tabs"],
   "host_permissions": ["https://music.youtube.com/*", "https://lrclib.net/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_popup": "popup.html",
     "default_title": "YT Music Lyrics"
   },
   "content_scripts": [
@@ -19,6 +21,12 @@
         "romanizer.js"
       ],
       "css": ["styles.css"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["fonts/*"],
+      "matches": ["https://music.youtube.com/*"]
     }
   ],
   "icons": {

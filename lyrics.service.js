@@ -88,7 +88,7 @@ const LyricsService = {
 
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`LRCLIB /get failed: ${response.status}`);
-    console.log("response", response);
+
     return response.json();
   },
 
