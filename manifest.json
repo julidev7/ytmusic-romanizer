@@ -3,7 +3,7 @@
   "name": "YT Music Lyrics Popup",
   "version": "1.0.0",
   "description": "Click the extension icon to see the lyrics of the song currently playing on YouTube Music.",
-  "permissions": ["scripting", "activeTab", "tabs"],
+  "permissions": ["scripting", "activeTab", "tabs", "declarativeNetRequest"],
   "host_permissions": ["https://music.youtube.com/*", "https://lrclib.net/*"],
   "background": {
     "service_worker": "background.js"

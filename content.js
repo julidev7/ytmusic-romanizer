@@ -230,6 +230,11 @@ Waiting for lyrics...
         body.appendChild(romanizedEl);
       }
     }
+
+    const source = document.createElement("div");
+    source.className = "lyrics-source";
+    source.textContent = "Lyrics provided by LRCLIB";
+    body.appendChild(source);
   },
 
   // Karaoke mode: same per-line + romanization rendering as renderLyricsBody,
@@ -267,6 +272,11 @@ Waiting for lyrics...
 
       this.syncedLines.push({ time: entry.time, el: lineEl, romanizedEl });
     }
+
+    const source = document.createElement("div");
+    source.className = "lyrics-source";
+    source.textContent = "Lyrics provided by LRCLIB";
+    body.appendChild(source);
 
     this.startSync();
   },

@@ -77,6 +77,11 @@
   .has-romanization.synced-line.active {
     opacity: 0.8;
   }
+
+  .lyrics-source {
+    font-size: 12px;
+    opacity: 0.8;
+  }
 }
 
 .hangeul-romanizer-line {
