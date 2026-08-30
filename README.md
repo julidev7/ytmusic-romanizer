@@ -40,5 +40,4 @@ it's not a bug in the romanization logic itself.
 - `manifest.json` — extension config
 - `content.js` — watches the lyrics panel and injects romanized text
 - `romanizer.js` — Hangeul → Revised Romanization logic (pure JS, no dependencies)
-- `popup.html` / `popup.js` — on/off toggle UI
 - `styles.css` — styling for the injected text
