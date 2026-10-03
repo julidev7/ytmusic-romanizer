@@ -1,3 +1,11 @@
+const context = {
+  client: {
+    clientName: "WEB_REMIX",
+    clientVersion: "1.20250101.01.00",
+    hl: "en",
+  },
+};
+
 const LyricsService = {
   BASE_URL: "https://lrclib.net/api",
 
@@ -62,13 +70,15 @@ const LyricsService = {
         record = await this.getBySearch(song);
       }
 
-      if (!record) {
-        return this.notFoundResult(song);
-      }
-
       return this.toLyricsResult(song, record);
     } catch (error) {
       console.error("[LyricsService] fetchLyrics failed:", error);
+
+      let record = await this.getYtmLyrics();
+      if (record) {
+        return this.toLyricsResult(song, record);
+      }
+
       return this.notFoundResult(song);
     }
   },
@@ -82,7 +92,7 @@ const LyricsService = {
       duration: String(song.duration),
     });
 
-    if (song.album) params.set("album_name", song.album);
+    // if (song.album) params.set("album_name", song.album);
 
     const response = await fetch(`${this.BASE_URL}/get?${params}`);
 
@@ -118,6 +128,42 @@ const LyricsService = {
     return artistMatch || results.find((r) => r.plainLyrics) || results[0];
   },
 
+  async ytm(endpoint, body) {
+    const res = await fetch(
+      `https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ context, ...body }),
+      },
+    );
+    return res.json();
+  },
+
+  async getYtmLyrics() {
+    const videoId = new URL(location.href).searchParams.get("v");
+    const next = await this.ytm("next", { videoId });
+    const tabs =
+      next?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer
+        ?.watchNextTabbedResultsRenderer?.tabs ?? [];
+
+    const browseId = tabs
+      .map((t) => t.tabRenderer?.endpoint?.browseEndpoint?.browseId)
+      .find((id) => id?.startsWith("MPLYt"));
+    if (!browseId) return null; // song has no lyrics tab
+
+    const data = await this.ytm("browse", { browseId });
+    const shelf =
+      data?.contents?.sectionListRenderer?.contents?.[0]
+        ?.musicDescriptionShelfRenderer;
+    if (!shelf) return null;
+
+    return {
+      plainLyrics: shelf.description?.runs?.map((r) => r.text).join("") ?? "",
+      source: shelf.footer?.runs?.[0]?.text?.split(":")[1]?.trim(), // e.g. "Source: Musixmatch"
+    };
+  },
+
   toLyricsResult(song, record) {
     const syncedLyrics = record.syncedLyrics
       ? this.parseSyncedLyrics(record.syncedLyrics)
@@ -134,7 +180,7 @@ const LyricsService = {
       syncedLyrics, // [{ time: seconds, text: "..." }, ...] for karaoke-style sync later
       romanizedLyrics: null,
       translatedLyrics: null,
-      source: "lrclib",
+      source: record.source || "LRCLIB",
       found: Boolean(
         record.plainLyrics || record.syncedLyrics || record.instrumental,
       ),

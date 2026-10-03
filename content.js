@@ -195,9 +195,9 @@ Waiting for lyrics...
     } else if (!lyrics.found || !lyrics.originalLyrics) {
       this.updateLyrics("No lyrics found for this song.");
     } else if (lyrics.syncedLyrics?.length) {
-      this.renderSyncedLyricsBody(lyrics.syncedLyrics);
+      this.renderSyncedLyricsBody(lyrics.syncedLyrics, lyrics.source);
     } else {
-      this.renderLyricsBody(lyrics.originalLyrics);
+      this.renderLyricsBody(lyrics.originalLyrics, lyrics.source);
     }
   },
 
@@ -206,7 +206,7 @@ Waiting for lyrics...
   // are left as-is with no extra line, since romanizing them is a no-op.
   // Built with createElement/textContent rather than innerHTML, since
   // lyrics text comes from a third-party API and shouldn't be parsed as HTML.
-  renderLyricsBody(originalLyrics) {
+  renderLyricsBody(originalLyrics, source) {
     if (!this.element) return;
 
     const body = this.element.querySelector("#lyrics-body");
@@ -231,16 +231,16 @@ Waiting for lyrics...
       }
     }
 
-    const source = document.createElement("div");
-    source.className = "lyrics-source";
-    source.textContent = "Lyrics provided by LRCLIB";
-    body.appendChild(source);
+    const sourceElement = document.createElement("div");
+    sourceElement.className = "lyrics-source";
+    sourceElement.textContent = `Lyrics provided by ${source}`;
+    body.appendChild(sourceElement);
   },
 
   // Karaoke mode: same per-line + romanization rendering as renderLyricsBody,
   // but each line also carries its LRCLIB timestamp so updateActiveLine()
   // can highlight and auto-scroll to whichever line is currently playing.
-  renderSyncedLyricsBody(syncedLyrics) {
+  renderSyncedLyricsBody(syncedLyrics, source) {
     if (!this.element) return;
 
     const body = this.element.querySelector("#lyrics-body");
@@ -273,10 +273,10 @@ Waiting for lyrics...
       this.syncedLines.push({ time: entry.time, el: lineEl, romanizedEl });
     }
 
-    const source = document.createElement("div");
-    source.className = "lyrics-source";
-    source.textContent = "Lyrics provided by LRCLIB";
-    body.appendChild(source);
+    const sourceElement = document.createElement("div");
+    sourceElement.className = "lyrics-source";
+    sourceElement.textContent = `Lyrics provided by ${source}`;
+    body.appendChild(sourceElement);
 
     this.startSync();
   },
