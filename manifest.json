@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "YT Music Lyrics Popup",
-  "version": "1.0.0",
+  "name": "YT Music Noraebang",
+  "version": "1.1.0",
   "description": "Click the extension icon to see the lyrics of the song currently playing on YouTube Music.",
   "permissions": ["activeTab", "tabs", "declarativeNetRequest"],
   "host_permissions": ["https://music.youtube.com/*", "https://lrclib.net/*"],
@@ -9,7 +9,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "YT Music Lyrics"
+    "default_title": "YT Music Noraebang"
   },
   "content_scripts": [
     {
@@ -30,8 +30,8 @@
     }
   ],
   "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
+    "16": "icons/new_icon16.png",
+    "48": "icons/new_icon48.png",
+    "128": "icons/new_icon128.png"
   }
 }
