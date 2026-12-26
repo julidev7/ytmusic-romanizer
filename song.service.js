@@ -19,6 +19,8 @@ const SongService = {
       album,
       year,
       duration: this.getDuration(),
+      // Capture the ID before any asynchronous lyrics lookup starts.
+      videoId: new URL(location.href).searchParams.get("v"),
     };
   },
 

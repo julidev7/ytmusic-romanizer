@@ -24,7 +24,7 @@ const LyricsService = {
   // detection so both use the exact same notion of "same song".
   cacheKey(song) {
     if (!song || !song.title) return null;
-    return `${song.title}-${song.artist}-${song.duration ?? ""}`;
+    return JSON.stringify([song.title, song.artist, song.duration, song.videoId]);
   },
 
   async search(song) {
@@ -42,7 +42,7 @@ const LyricsService = {
 
     const request = this.fetchLyrics(song)
       .then((result) => {
-        this.cache.set(key, result);
+        if (result.found) this.cache.set(key, result);
         return result;
       })
       .finally(() => {
@@ -66,21 +66,26 @@ const LyricsService = {
 
       // 2. Fall back to fuzzy search when there's no exact match (e.g. we
       // couldn't read the duration, or this exact release isn't indexed).
-      if (!record) {
+      if (!this.hasLyrics(record)) {
         record = await this.getBySearch(song);
       }
 
-      return this.toLyricsResult(song, record);
-    } catch (error) {
-      console.error("[LyricsService] fetchLyrics failed:", error);
-
-      let record = await this.getYtmLyrics();
-      if (record) {
+      if (this.hasLyrics(record)) {
         return this.toLyricsResult(song, record);
       }
-
-      return this.notFoundResult(song);
+    } catch (error) {
+      console.warn("[LyricsService] LRCLIB lookup failed:", error);
     }
+
+    // A missing LRCLIB match is normal. Try the built-in lyrics tab next.
+    const fallback = song.videoId ? await this.getYtmLyrics(song.videoId) : null;
+    return fallback?.plainLyrics?.trim()
+      ? this.toLyricsResult(song, fallback)
+      : this.notFoundResult(song);
+  },
+
+  hasLyrics(record) {
+    return Boolean(record?.instrumental || record?.plainLyrics?.trim() || record?.syncedLyrics?.trim());
   },
 
   async getExact(song) {
@@ -91,8 +96,6 @@ const LyricsService = {
       artist_name: song.artist,
       duration: String(song.duration),
     });
-
-    // if (song.album) params.set("album_name", song.album);
 
     const response = await fetch(`${this.BASE_URL}/get?${params}`);
 
@@ -121,11 +124,12 @@ const LyricsService = {
     // return unrelated tracks), then prefer one that actually has lyrics.
     const normalize = (s) => (s || "").toLowerCase().trim();
 
-    const artistMatch = results.find(
+    const candidates = results.filter(record => this.hasLyrics(record));
+    const artistMatch = candidates.find(
       (r) => normalize(r.artistName) === normalize(song.artist),
     );
 
-    return artistMatch || results.find((r) => r.plainLyrics) || results[0];
+    return artistMatch || candidates[0] || null;
   },
 
   async ytm(endpoint, body) {
@@ -137,11 +141,11 @@ const LyricsService = {
         body: JSON.stringify({ context, ...body }),
       },
     );
+    if (!res.ok) throw new Error(`YouTube Music ${endpoint} failed: ${res.status}`);
     return res.json();
   },
 
-  async getYtmLyrics() {
-    const videoId = new URL(location.href).searchParams.get("v");
+  async getYtmLyrics(videoId) {
     const next = await this.ytm("next", { videoId });
     const tabs =
       next?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer
@@ -160,7 +164,7 @@ const LyricsService = {
 
     return {
       plainLyrics: shelf.description?.runs?.map((r) => r.text).join("") ?? "",
-      source: shelf.footer?.runs?.[0]?.text?.split(":")[1]?.trim(), // e.g. "Source: Musixmatch"
+      source: shelf.footer?.runs?.[0]?.text?.split(":")[1]?.trim() || "YouTube Music", // e.g. "Source: Musixmatch"
     };
   },
 

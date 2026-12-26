@@ -1,0 +1,98 @@
+#noraebang-overlay.full {
+  --header: clamp(76px, 16vh, 145px);
+  --footer: clamp(112px, 16vh, 150px);
+  --mint: #80ead2;
+  --muted: #abb6b5;
+  inset: 0 !important; /* Override the dragged popup position. */
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  background: #141617;
+
+  header { padding: 0 48% 0 3.33%; cursor: default; }
+  header button, .expand svg:first-child { display: none; }
+  .expand svg:last-child { display: block; }
+  .art { width: clamp(40px, 5vw, 64px); }
+  strong { font-size: clamp(15px, 1.55vw, 22px); }
+  small { font-size: clamp(11px, 1.1vw, 15px); }
+  footer { inset: 0 3% auto auto; height: var(--header); border: none; gap: 3vw; }
+  #lyrics-body { padding-inline: 7%; text-align: center; }
+  .lyrics-line { font-size: clamp(19px, 2.36vw, 34px); padding-block: 3vh; }
+  .pronunciation { font-size: clamp(18px, 1.88vw, 27px); }
+  .notice span { font-size: clamp(20px, 2.22vw, 32px); }
+  &[data-state="synced"] {
+    .lyrics-line { font-size: clamp(16px, 1.95vw, 30px); }
+    .pronunciation { font-size: clamp(16px, 1.60vw, 23px); }
+    .active { font-size: clamp(24px, 3.45vw, 50px); background: transparent; }
+    .active .pronunciation { font-size: clamp(20px, 2.09vw, 30px); }
+    &.original-only .active { font-size: clamp(25px, 4vw, 58px); }
+  }
+
+  .transport {
+    position: absolute;
+    inset: auto 5% 0;
+    height: var(--footer);
+    display: flex;
+    gap: 3vw;
+    justify-content: center;
+    align-items: center;
+    padding-top: 14px;
+  }
+  input { position: absolute; width: 100%; top: 0; accent-color: var(--mint); cursor: pointer; margin: 0; }
+  time { position: absolute; top: -17px; font-variant-numeric: tabular-nums; }
+  .elapsed { left: 0; }
+  .duration { right: 0; }
+  .play { background: white; color: #141617; width: clamp(42px, 7vh, 64px); height: auto; aspect-ratio: 1; border-radius: 50%; }
+  .play[aria-label="Play"] svg:last-child, .play[aria-label="Pause"] svg:first-child { display: none; }
+
+  #lyrics-body, .notice { bottom: calc(var(--footer) + 24px); }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .brand img { position: static; width: 32px; height: 32px; }
+  .track { max-width: 34vw; }
+  .neighbor {
+    position: absolute;
+    width: min(31%, 320px);
+    height: auto;
+    text-align: left;
+    gap: 14px;
+    justify-content: flex-start;
+    padding: 4px;
+  }
+  .neighbor[hidden] { display: none; }
+  .neighbor .art { width: clamp(42px, 7vh, 64px); margin: 0; flex-shrink: 0; }
+  .neighbor span { min-width: 0; }
+  .neighbor b { color: var(--mint); font-size: 11px; letter-spacing: .06em; }
+  .neighbor strong { font-size: clamp(14px, 1.25vw, 18px); }
+  .neighbor small { font-size: 13px; }
+  [data-neighbor="previous"] { left: 0; }
+  [data-neighbor="next"] { right: 0; flex-direction: row-reverse; text-align: right; }
+  @media (max-width: 990px) {
+    .brand { display: none; }
+    .neighbor { gap: 7px; }
+  }
+  @media (max-width: 760px) {
+    .neighbor .art { display: none; }
+    .track { max-width: none; }
+  }
+  @media (max-width: 560px) {
+    --footer: 145px;
+    .transport { align-items: flex-start; padding-top: 18px; }
+    .play { width: 42px; }
+    .neighbor { bottom: 6px; width: 48%; }
+  }
+  @media (max-width: 800px) {
+    --header: 110px;
+    header { height: 60px; padding: 0 15px; }
+    footer { inset: 60px 12px auto; height: 44px; }
+    #lyrics-body { padding-inline: 3%; }
+  }
+}

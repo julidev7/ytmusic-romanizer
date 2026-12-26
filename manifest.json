@@ -15,17 +15,20 @@
     {
       "matches": ["https://music.youtube.com/*"],
       "js": [
-        "content.js",
+        "player.js",
+        "queue.js",
         "song.service.js",
         "lyrics.service.js",
-        "romanizer.js"
+        "romanizer.js",
+        "lyrics-view.js",
+        "content.js"
       ],
-      "css": ["styles.css"]
+      "css": ["styles.css", "fullscreen.css"]
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["fonts/*"],
+      "resources": ["fonts/*", "icons/new_icon48.png"],
       "matches": ["https://music.youtube.com/*"]
     }
   ],
